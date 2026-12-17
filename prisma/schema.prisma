@@ -26,22 +26,58 @@ enum Category {
 }
 
 model User {
-  id               String         @id @default(cuid())
-  email            String         @unique
-  pseudo           String         @unique
-  passwordHash     String
-  avatarUrl        String?
-  certificateName  String?
-  emailReminders   Boolean        @default(false)
-  role             Role           @default(USER)
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  id              String   @id @default(cuid())
+  email           String   @unique
+  pseudo          String   @unique
+  passwordHash    String
+  avatarUrl       String?
+  certificateName String?
+  emailReminders  Boolean  @default(false)
+  role            Role     @default(USER)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  submissions   Submission[]
-  monthlyScores MonthlyScore[]
+  submissions            Submission[]
+  monthlyScores          MonthlyScore[]
+  friendRequestsSent     Friendship[]   @relation("FriendRequester")
+  friendRequestsReceived Friendship[]   @relation("FriendAddressee")
+  avatar                 Avatar?
+  labProgress            LabProgress[]
 
   @@index([pseudo])
   @@map("users")
+}
+
+/// Uploaded profile picture (served by GET /api/avatars/:userId)
+model Avatar {
+  userId    String   @id
+  mime      String
+  data      Bytes
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("avatars")
+}
+
+enum FriendStatus {
+  PENDING
+  ACCEPTED
+}
+
+model Friendship {
+  id          String       @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      FriendStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+
+  requester User @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId])
+  @@map("friendships")
 }
 
 model Lab {
@@ -58,15 +94,33 @@ model Lab {
   description String?  @db.Text
   theory      String?  @db.Text
   flagHash    String?
+  /// Challenge template id (apps/api/src/challenges) and variant; null = no playable challenge yet
+  challenge   String?
+  variant     Int?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   submissions Submission[]
+  progress    LabProgress[]
 
   @@index([month])
   @@index([unlockAt])
   @@index([category])
   @@map("labs")
+}
+
+/// Per-player state of an unsolved challenge (hints revealed so far)
+model LabProgress {
+  userId    String
+  labId     String
+  hintsUsed Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lab  Lab  @relation(fields: [labId], references: [id], onDelete: Cascade)
+
+  @@id([userId, labId])
+  @@map("lab_progress")
 }
 
 model Submission {
@@ -75,6 +129,8 @@ model Submission {
   labId       String
   score       Int
   xpEarned    Int
+  hintsUsed   Int      @default(0)
+  sameDay     Boolean  @default(false)
   submittedAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -102,4 +158,13 @@ model MonthlyScore {
   @@index([year, month, rank])
   @@index([year, month, xp])
   @@map("monthly_scores")
+}
+
+/// Small key/value store for one-off operations (e.g. the end-of-test-phase season reset)
+model AppState {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("app_state")
 }

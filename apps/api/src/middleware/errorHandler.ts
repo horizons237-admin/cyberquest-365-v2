@@ -24,6 +24,16 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     });
   }
 
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { type?: string }).type === 'entity.too.large'
+  ) {
+    return res.status(413).json({
+      error: { code: 'PAYLOAD_TOO_LARGE', messageKey: 'error.payloadTooLarge' },
+    });
+  }
+
   logger.error({ err }, 'Unhandled error');
   return res.status(500).json({
     error: {

@@ -6,6 +6,7 @@
 import cron from 'node-cron';
 import { prisma } from '../config/prisma.js';
 import { logger } from '../config/logger.js';
+import { runSeasonResetIfDue } from '../utils/season.js';
 
 export async function recomputeRanks(year: number, month: number): Promise<number> {
   const rows = await prisma.monthlyScore.findMany({
@@ -76,6 +77,12 @@ export function startCrons() {
     },
     { timezone: 'UTC' }
   );
+
+  // Season reset: checked every minute and once at startup, so a restart around the deadline cannot skip it.
+  const checkSeasonReset = () =>
+    runSeasonResetIfDue().catch((err) => logger.error({ err }, 'season reset failed'));
+  cron.schedule('* * * * *', checkSeasonReset, { timezone: 'UTC' });
+  void checkSeasonReset();
 
   logger.info('Cron jobs scheduled (daily unlock 00:00 UTC, monthly freeze 00:05 UTC on 1st)');
 }

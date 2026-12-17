@@ -2,14 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
-}
-
 body {
   margin: 0;
   min-height: 100vh;
-  background: #0f172a;
+  background: rgb(var(--c-bg));
   font-family: Inter, system-ui, sans-serif;
 }
 
@@ -26,7 +22,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #34d399;
+  outline: 2px solid rgb(var(--c-emerald-400));
   outline-offset: 2px;
 }
 

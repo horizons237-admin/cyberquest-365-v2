@@ -9,7 +9,7 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from '../utils/auth.js';
-import { Errors } from '../utils/errors.js';
+import { Errors, isUniqueViolation } from '../utils/errors.js';
 import { env } from '../config/env.js';
 import type { AuthRequest } from '../middleware/auth.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -55,7 +55,7 @@ router.post('/register', validate(registerSchema), async (req, res, next) => {
     const { email, pseudo, password } = req.body as z.infer<typeof registerSchema>;
 
     const existing = await prisma.user.findFirst({
-      where: { OR: [{ email }, { pseudo }] },
+      where: { OR: [{ email }, { pseudo: { equals: pseudo, mode: 'insensitive' } }] },
     });
     if (existing) {
       return next(Errors.conflict('error.emailOrPseudoTaken'));
@@ -90,6 +90,7 @@ router.post('/register', validate(registerSchema), async (req, res, next) => {
       },
     });
   } catch (e) {
+    if (isUniqueViolation(e)) return next(Errors.conflict('error.emailOrPseudoTaken'));
     next(e);
   }
 });

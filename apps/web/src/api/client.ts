@@ -1,4 +1,4 @@
-import type { ApiError, Lab, LeaderboardEntry, MeStats, User } from '../types';
+import type { ApiError, FriendsResponse, GradeLevel, Lab, LabSubmission, TodayResponse, LeaderboardEntry, MeStats, User } from '../types';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -133,23 +133,69 @@ export async function deleteAccount(confirmPseudo: string) {
   });
 }
 
-export async function fetchLabs(month?: number) {
-  const q = month ? `?month=${month}` : '';
-  return request<{ labs: Lab[] }>(`/api/labs${q}`);
+export async function fetchGrades() {
+  return request<{ grades: GradeLevel[] }>('/api/grades');
 }
 
-export async function fetchLab(id: string) {
-  return request<{ lab: Lab }>(`/api/labs/${id}`);
+export async function uploadAvatar(image: Blob) {
+  return request<{ avatarUrl: string }>('/api/me/avatar', {
+    method: 'PUT',
+    headers: { 'Content-Type': image.type },
+    body: image,
+  });
 }
 
-export async function submitLab(id: string, flag?: string, claimedScore?: number) {
-  return request<{ submission: { id: string; score: number; xpEarned: number; submittedAt: string } }>(
-    `/api/labs/${id}/submit`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ flag, claimedScore }),
-    }
+export async function removeAvatar() {
+  return request<void>('/api/me/avatar', { method: 'DELETE' });
+}
+
+export async function fetchFriends() {
+  return request<FriendsResponse>('/api/friends');
+}
+
+export async function inviteFriend(pseudo: string) {
+  return request<{ status: 'pending' | 'accepted'; user: { pseudo: string } }>('/api/friends', {
+    method: 'POST',
+    body: JSON.stringify({ pseudo }),
+  });
+}
+
+export async function acceptFriend(friendshipId: string) {
+  return request<{ ok: true }>(`/api/friends/${encodeURIComponent(friendshipId)}/accept`, { method: 'POST' });
+}
+
+export async function removeFriend(friendshipId: string) {
+  return request<void>(`/api/friends/${encodeURIComponent(friendshipId)}`, { method: 'DELETE' });
+}
+
+const contentLang = (lang: string) => (lang === 'fr' ? 'fr' : 'en');
+
+export async function fetchLabs(month: number | undefined, lang: string) {
+  const q = new URLSearchParams({ lang: contentLang(lang) });
+  if (month) q.set('month', String(month));
+  return request<{ labs: Lab[] }>(`/api/labs?${q}`);
+}
+
+export async function fetchToday(lang: string) {
+  return request<TodayResponse>(`/api/labs/today?lang=${contentLang(lang)}`);
+}
+
+export async function fetchLab(id: string, lang: string) {
+  return request<{ lab: Lab }>(`/api/labs/${encodeURIComponent(id)}?lang=${contentLang(lang)}`);
+}
+
+export async function revealHint(id: string, lang: string) {
+  return request<{ hintsUsed: number; hintsTotal: number; hints: string[]; score: number }>(
+    `/api/labs/${encodeURIComponent(id)}/hints?lang=${contentLang(lang)}`,
+    { method: 'POST' }
   );
+}
+
+export async function submitLab(id: string, flag: string) {
+  return request<{ submission: LabSubmission }>(`/api/labs/${encodeURIComponent(id)}/submit`, {
+    method: 'POST',
+    body: JSON.stringify({ flag }),
+  });
 }
 
 export async function fetchLeaderboard(params: {

@@ -2,7 +2,9 @@
  * Vitest setup — load env for tests
  */
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
 dotenv.config();
+dotenv.config({ path: fileURLToPath(new URL('../../../../.env', import.meta.url)) });
 
 process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 process.env.JWT_ACCESS_SECRET =

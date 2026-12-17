@@ -25,6 +25,11 @@ services:
       PORT: 3000
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      FLAG_SECRET: ${FLAG_SECRET}
+      SEASON_START: ${SEASON_START:-2027-01-01T00:00:00Z}
+      SEASON_RESET_AT: ${SEASON_RESET_AT:-2026-12-31T23:59:00Z}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
     depends_on:
       db:
         condition: service_healthy
@@ -41,6 +46,7 @@ services:
       - "443:443"
     volumes:
       - ./certs:/etc/nginx/certs:ro
+      - ./acme-webroot:/var/www/acme:ro
     depends_on:
       - api
 

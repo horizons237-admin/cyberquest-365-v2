@@ -12,7 +12,12 @@ import labsRoutes from './routes/labs.js';
 import meRoutes from './routes/me.js';
 import leaderboardRoutes from './routes/leaderboard.js';
 import adminRoutes from './routes/admin.js';
+import friendsRoutes from './routes/friends.js';
+import { meAvatarRouter, avatarsRouter } from './routes/avatars.js';
 import { startCrons } from './cron/index.js';
+import { GRADES } from './utils/grades.js';
+import { seasonInfo } from './utils/season.js';
+import sandboxRoutes from './routes/sandbox.js';
 
 const app = express();
 
@@ -61,10 +66,21 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'CyberQuest 365 API', ts: new Date().toISOString() });
 });
 
+app.get('/api/grades', (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json({ grades: GRADES, season: seasonInfo() });
+});
+
 app.use('/api/auth', authLimiter, authRoutes);
-app.use('/api/labs', labsRoutes);
+// Limiter must run before the labs router, which handles /submit itself.
 app.use('/api/labs/:id/submit', submitLimiter);
+app.use('/api/labs/:id/hints', submitLimiter);
+app.use('/api/labs', labsRoutes);
+app.use('/api/me/avatar', meAvatarRouter);
 app.use('/api/me', meRoutes);
+app.use('/api/avatars', avatarsRouter);
+app.use('/api/sandbox/:token', sandboxRoutes);
+app.use('/api/friends', friendsRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/admin', adminRoutes);
 

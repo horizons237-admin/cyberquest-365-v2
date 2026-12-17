@@ -36,6 +36,31 @@ describe('Auth', () => {
     expect(res.body.error.messageKey).toBe('error.emailOrPseudoTaken');
   });
 
+  it('POST /api/auth/register — rejects case-variant pseudo', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: `other_${TEST_EMAIL}`, pseudo: TEST_PSEUDO.toUpperCase(), password: TEST_PASSWORD })
+      .expect(409);
+
+    expect(res.body.error.messageKey).toBe('error.emailOrPseudoTaken');
+  });
+
+  it('PATCH /api/me — rejects case-variant of another user pseudo', async () => {
+    const other = await request(app)
+      .post('/api/auth/register')
+      .send({ email: `p2_${TEST_EMAIL}`, pseudo: `${TEST_PSEUDO}x`, password: TEST_PASSWORD })
+      .expect(201);
+
+    const res = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${other.body.accessToken}`)
+      .send({ pseudo: TEST_PSEUDO.toLowerCase() })
+      .expect(409);
+
+    expect(res.body.error.messageKey).toBe('error.pseudoTaken');
+    await prisma.user.deleteMany({ where: { email: `p2_${TEST_EMAIL}` } });
+  });
+
   it('POST /api/auth/login — returns tokens', async () => {
     const res = await request(app)
       .post('/api/auth/login')

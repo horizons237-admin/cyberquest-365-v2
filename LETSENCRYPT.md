@@ -1,47 +1,37 @@
 # Let's Encrypt — CyberQuest 365 (`92.6.127.144`)
 
-## Prerequisites
-- SSH root/sudo on the VPS
-- A **domain name** with A/AAAA pointing to `92.6.127.144`
-  (classic public LE is domain-based; IP-only is limited)
-- Nginx on 80/443 (already detected on this host)
+Certificates are short-lived Let's Encrypt **IP certificates** managed on the VPS with
+[vps_ssl_manager](https://github.com/horizons237-admin/vps_ssl_manager) (Certbot snap, HTTP-01 webroot).
 
-## Install certbot
+## Repo integration (already in place)
 
-```bash
-sudo apt update
-sudo apt install -y certbot python3-certbot-nginx
-```
+- `docker-compose.yml` (`web`): `./certs:/etc/nginx/certs:ro` and `./acme-webroot:/var/www/acme:ro`
+- `apps/web/nginx.conf`: port 80 serves `/.well-known/acme-challenge/` from `/var/www/acme`, redirects everything else to HTTPS
+- `certs/` and `acme-webroot/` are git-ignored — never commit keys
 
-## Issue certificate
+## VPS with an existing certificate and renewal hook
+
+Do **not** rerun `issue` or `install-hook`. After `git pull && docker compose up -d --build web`:
 
 ```bash
-# Replace with your domain
-sudo certbot --nginx -d cq365.example.com \
-  --agree-tos -m admin@example.com --redirect -n
+sudo python3 vps_ssl_manager_v2.py status
+sudo /snap/bin/certbot renew --dry-run --run-deploy-hooks
 ```
 
-## IP-only options
-1. Use a domain (recommended) or `sslip.io` / `nip.io` if it resolves
-2. Keep the current self-signed cert (browser warning)
-3. Cloudflare origin certificate if DNS is on Cloudflare
-
-Example sslip (only if DNS works):
+## Fresh setup
 
 ```bash
-sudo certbot --nginx -d 92-6-127-144.sslip.io \
-  --agree-tos -m ops@example.com --redirect -n
+ARGS="--ip 92.6.127.144 --project /home/ubuntu/cyberquest-365 --container cyberquest-365-web-1"
+sudo python3 vps_ssl_manager_v2.py install-packages
+sudo python3 vps_ssl_manager_v2.py prepare   $ARGS
+sudo python3 vps_ssl_manager_v2.py preflight $ARGS
+sudo python3 vps_ssl_manager_v2.py issue --staging $ARGS
+sudo python3 vps_ssl_manager_v2.py issue     $ARGS
+sudo python3 vps_ssl_manager_v2.py deploy    $ARGS
+sudo python3 vps_ssl_manager_v2.py install-hook $ARGS
+sudo /snap/bin/certbot renew --dry-run --run-deploy-hooks
 ```
 
-## Renew
-```bash
-sudo certbot renew --dry-run
-```
+## After HTTPS works
 
-## After success
-- Set `COOKIE_SECURE=true` and `CORS_ORIGIN=https://<domain>` in `.env`
-- Restart API
-
-## Note
-This environment has **no SSH key** for `92.6.127.144` (publickey denied).
-Run the commands on the server yourself.
+Set `COOKIE_SECURE=true` and `CORS_ORIGIN=https://92.6.127.144` in `.env`, then `docker compose up -d api`.

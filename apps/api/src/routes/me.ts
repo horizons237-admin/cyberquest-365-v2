@@ -4,7 +4,7 @@ import { prisma } from '../config/prisma.js';
 import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { gradeFromXp, xpToNextGrade } from '../utils/grades.js';
-import { Errors } from '../utils/errors.js';
+import { Errors, isUniqueViolation } from '../utils/errors.js';
 
 const router = Router();
 
@@ -104,6 +104,7 @@ router.patch('/', requireAuth, validate(updateBody), async (req: AuthRequest, re
 
     res.json({ user });
   } catch (e) {
+    if (isUniqueViolation(e)) return next(Errors.conflict('error.pseudoTaken'));
     next(e);
   }
 });

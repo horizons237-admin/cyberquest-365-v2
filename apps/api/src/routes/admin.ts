@@ -3,13 +3,21 @@ import { z } from 'zod';
 import { prisma } from '../config/prisma.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { Errors } from '../utils/errors.js';
+import { Errors, AppError } from '../utils/errors.js';
 import { Category } from '@prisma/client';
-import { generateLabs2027 } from '../utils/labs2027.js';
+import { generateLabs2027, labFlag, hashFlag, toLabData } from '../utils/labs2027.js';
+import { env } from '../config/env.js';
 
 const router = Router();
 
 router.use(requireAuth, requireAdmin);
+
+function flagSecret(): string {
+  if (!env.FLAG_SECRET) {
+    throw new AppError(500, 'CONFIG_MISSING', 'error.internal', { missing: 'FLAG_SECRET' });
+  }
+  return env.FLAG_SECRET;
+}
 
 const createLabSchema = z.object({
   id: z.string().regex(/^Q\d{3}$/),
@@ -84,6 +92,34 @@ router.post('/recompute-rankings', async (req, res, next) => {
   }
 });
 
+/** GET /api/admin/labs/:id/flag — reveal the flag to plant in the lab environment */
+router.get('/labs/:id/flag', async (req, res, next) => {
+  try {
+    const id = req.params.id as string;
+    const lab = await prisma.lab.findUnique({ where: { id }, select: { id: true } });
+    if (!lab) return next(Errors.notFound('lab'));
+    res.json({ labId: lab.id, flag: labFlag(lab.id, flagSecret()) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** POST /api/admin/rotate-flags — re-derive flagHash from FLAG_SECRET, keeping progress */
+router.post('/rotate-flags', async (_req, res, next) => {
+  try {
+    const secret = flagSecret();
+    const labs = await prisma.lab.findMany({ where: { flagHash: { not: null } }, select: { id: true } });
+    await prisma.$transaction(
+      labs.map((l) =>
+        prisma.lab.update({ where: { id: l.id }, data: { flagHash: hashFlag(labFlag(l.id, secret)) } })
+      )
+    );
+    res.json({ ok: true, rotated: labs.length });
+  } catch (e) {
+    next(e);
+  }
+});
+
 const reseedSchema = z.object({
   previewUnlockCount: z.number().int().min(0).max(365).optional().default(0),
   wipeProgress: z.boolean().optional().default(true),
@@ -101,23 +137,7 @@ router.post('/reseed-2027', validate(reseedSchema), async (req, res, next) => {
     await prisma.lab.deleteMany();
 
     const rows = generateLabs2027({ previewUnlockCount });
-    await prisma.lab.createMany({
-      data: rows.map((r) => ({
-        id: r.id,
-        dayOfYear: r.dayOfYear,
-        month: r.month,
-        dayOfMonth: r.dayOfMonth,
-        title: r.title,
-        description: r.description,
-        category: r.category,
-        difficulty: r.difficulty,
-        xp: r.xp,
-        unlockAt: r.unlockAt,
-        maxScore: r.maxScore,
-        theory: r.theory,
-        flagHash: r.flagHash,
-      })),
-    });
+    await prisma.lab.createMany({ data: rows.map(toLabData) });
 
     const unlocked = rows.filter((r) => r.unlockAt <= new Date()).length;
 
